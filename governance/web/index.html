@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- THESIS: An inspection workbench, not a marketing dashboard. Source and evidence stay together.
+OWN-WORLD: Daylit cool-white workspace, ink navigation, blue actions, compact system type and ruled tables.
+STORY: Import Terraform, inspect precisely located risks, review a correction, download configurable files.
+FIRST VIEWPORT: Narrow navigation beside source input; analysis replaces the workspace below it.
+FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metrics or fabricated activity. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud Governance Checker</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <aside class="rail">
+    <a class="brand" href="/" aria-label="Cloud Governance Checker home"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 2 29 7v11c0 8-7 13-13 16C10 31 3 26 3 18V7Z"/><path d="m9 17 5 5 10-11"/></svg><span>Cloud Governance<br><strong>Checker</strong></span></a>
+    <div class="rail-link" aria-current="page"><span aria-hidden="true">⌕</span> Terraform scanner</div>
+    <p class="rail-note">AWS resources<br><span>Source-level analysis</span></p>
+    <div class="rail-bottom"><span class="status-dot"></span> Local workspace<p>No cloud credentials needed to scan. Terraform is never executed.</p></div>
+  </aside>
+  <main id="workspace">
+    <header class="topbar"><span>Workspace <span class="slash">/</span> Terraform scanner</span><span class="local">HCL v2 parser</span></header>
+    <section class="page-heading"><div><h1>Check your infrastructure.</h1><p>Find tagging gaps and security risks before they reach the cloud.</p></div><button id="new-scan" class="secondary" hidden>New scan</button></section>
+    <section id="input-panel" class="input-panel" aria-labelledby="input-title">
+      <div class="section-title"><h2 id="input-title">Terraform source</h2><span>.tf files only · up to 100 files · 4 MiB total</span></div>
+      <div class="input-tabs" role="tablist" aria-label="Source type">
+        <button id="paste-tab" role="tab" aria-selected="true" aria-controls="paste-panel" data-mode="paste">Paste code</button>
+        <button id="upload-tab" role="tab" aria-selected="false" aria-controls="upload-panel" data-mode="upload" tabindex="-1">Upload files</button>
+        <button id="repo-tab" role="tab" aria-selected="false" aria-controls="repo-panel" data-mode="repo" tabindex="-1">GitHub repository</button>
+      </div>
+      <div id="paste-panel" role="tabpanel" aria-labelledby="paste-tab">
+        <label class="sr-only" for="source">Terraform code</label>
+        <textarea id="source" spellcheck="false" placeholder='resource "aws_s3_bucket" "logs" {&#10;  bucket = "my-application-logs"&#10;}'></textarea>
+      </div>
+      <div id="upload-panel" role="tabpanel" aria-labelledby="upload-tab" hidden><label class="drop-area" for="files"><strong>Choose Terraform files</strong><span>Select one or more .tf files. Nothing is executed.</span><input id="files" type="file" accept=".tf" multiple></label><p id="file-list"></p></div>
+      <div id="repo-panel" role="tabpanel" aria-labelledby="repo-tab" hidden><label for="repository">Public GitHub repository URL</label><input id="repository" type="url" placeholder="https://github.com/owner/repository"><p class="hint">Scans .tf files on the default branch, across directories. Private repositories are not imported.</p></div>
+      <details class="policy"><summary>Tagging policy <span>Owner, Environment, CostCentre, Project</span></summary><label for="policy-file">Load your YAML policy</label><input id="policy-file" type="file" accept=".yml,.yaml"><label class="sr-only" for="policy">Tagging policy YAML</label><textarea id="policy" spellcheck="false">required_tags:
+  - Owner
+  - Environment
+  - CostCentre
+  - Project
+allowed_values:
+  Environment: [dev, staging, prod]</textarea></details>
+      <div class="input-actions"><div class="demo"><label for="demo">Try a demo</label><select id="demo"><option value="">Choose a project…</option><option value="clean">Clean infrastructure</option><option value="missing-tags">Missing tags</option><option value="messy">Security risks + missing tags</option></select></div><button id="scan" class="primary">Scan Terraform <span aria-hidden="true">→</span></button></div>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="results" hidden aria-labelledby="results-title">
+      <div class="results-heading"><div><h2 id="results-title">Scan results</h2><p id="scope" class="hint"></p></div><button id="download" class="primary">Apply all fixes ↓</button></div>
+      <div class="summary-strip">
+        <div><span>Governance score</span><strong id="score">—</strong><span class="unit"> / 100</span></div>
+        <div><span>Tag compliance</span><strong id="compliance">—</strong><span class="unit">%</span></div>
+        <div class="severity-summary"><span>Findings by severity</span><div id="severity-counts"></div></div>
+      </div>
+      <p class="review-note">Fixes download as a ZIP. Generated inputs need approved values; unresolved expressions remain flagged. Review <code>terraform plan</code> before deploying.</p>
+      <div class="findings-toolbar"><h3 id="finding-title">Findings</h3><div><label class="sr-only" for="search">Filter findings</label><input type="search" id="search" placeholder="Filter by resource or rule"><label class="sr-only" for="severity">Severity</label><select id="severity"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></div></div>
+      <div class="inspection">
+        <div class="table-wrap"><table><caption class="sr-only">Findings grouped by file and resource. Select a finding to jump to its source line.</caption><thead><tr><th>Severity</th><th>Finding / resource</th><th>Line</th></tr></thead><tbody id="findings"></tbody></table><p id="no-findings" class="passed" hidden></p></div>
+        <section class="source-panel" aria-labelledby="code-title"><div class="source-header"><h3 id="code-title">Source</h3><span id="source-location"></span></div><pre id="code" tabindex="0"></pre></section>
+      </div>
+      <section id="fix-panel" class="fix-panel" hidden aria-labelledby="fix-title"><div class="section-title"><h3 id="fix-title">Proposed fix</h3><span id="fix-rule"></span></div><p id="fix-message"></p><p id="fix-note" class="review-note"></p><div class="diff"><div><h4>Before</h4><pre id="before" tabindex="0"></pre></div><div><h4>After</h4><pre id="after" tabindex="0"></pre></div></div></section>
+      <section class="integration" aria-labelledby="pr-title"><h3 id="pr-title">Send fixes for review</h3><p class="hint">Create a new branch and draft PR in a repository you can write to. Existing files must match the scanned source.</p><div class="integration-action"><label class="sr-only" for="pr-repository">Target GitHub repository URL</label><input id="pr-repository" type="url" placeholder="https://github.com/owner/repository"><button id="create-pr" class="secondary" disabled>Create pull request</button></div><p id="pr-config" class="hint">Checking server configuration…</p><p id="pr-result" role="status"></p></section>
+      <section class="integration" aria-labelledby="ci-title"><h3 id="ci-title">Keep governance in your pull requests</h3><p class="hint">Download a GitHub Actions workflow using this tagging policy. It fails on critical findings. Publish the checker at the repository and revision below first.</p><div class="ci-fields"><div><label for="checker-repo">Published checker repository</label><input id="checker-repo" value="gabri83/terraformer"></div><div><label for="checker-ref">Checker revision <span class="hint">(commit SHA recommended)</span></label><input id="checker-ref" value="master"></div></div><button id="workflow" class="secondary">Download CI workflow</button><p class="hint">Save as <code>.github/workflows/cloud-governance.yml</code> in the Terraform repository. No GitHub token is needed in the generated workflow.</p></section>
+    </section>
+    <footer>Cloud Governance Checker <span>Built on Terraformer · AWS first · No Terraform execution</span></footer>
+  </main>
+</body>
+</html>

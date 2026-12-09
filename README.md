@@ -1,5 +1,22 @@
 # Terraformer
 
+## Cloud Governance Checker
+
+This repository also includes **Cloud Governance Checker**, a local web app and CI
+checker for AWS Terraform tagging and security issues. The original Terraformer
+import CLI remains unchanged.
+
+```sh
+go run ./cmd/governance
+# Open http://127.0.0.1:8080
+```
+
+Upload `.tf` files, paste HCL, or import a public GitHub repository. Inspect findings
+and before/after fixes, download corrected files, create a review PR using a
+server-side `GITHUB_TOKEN`, or generate a GitHub Actions workflow.
+See the [checker guide](docs/governance-checker.md) for policies, demo projects,
+CI commands, scoring, and remediation limitations.
+
 [![tests](https://github.com/GoogleCloudPlatform/terraformer/actions/workflows/test.yml/badge.svg)](https://github.com/GoogleCloudPlatform/terraformer/actions/workflows/test.yml)
 [![linter](https://github.com/GoogleCloudPlatform/terraformer/actions/workflows/linter.yml/badge.svg)](https://github.com/GoogleCloudPlatform/terraformer/actions/workflows/linter.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/GoogleCloudPlatform/terraformer)](https://goreportcard.com/report/github.com/GoogleCloudPlatform/terraformer)

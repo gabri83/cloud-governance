@@ -1,0 +1,7 @@
+required_tags:
+  - Owner
+  - Environment
+  - CostCentre
+  - Project
+allowed_values:
+  Environment: [dev, staging, prod]
