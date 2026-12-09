@@ -12,20 +12,24 @@ import (
 )
 
 type Finding struct {
-	ID       string               `json:"id"`
-	Rule     string               `json:"rule"`
-	Severity string               `json:"severity"`
-	Message  string               `json:"message"`
-	File     string               `json:"file"`
-	Resource string               `json:"resource"`
-	Line     int                  `json:"line"`
-	Key      string               `json:"key,omitempty"`
-	Manual   string               `json:"manual,omitempty"`
-	Before   string               `json:"before,omitempty"`
-	After    string               `json:"after,omitempty"`
-	Edits    []Edit               `json:"-"`
-	Target   *hclsyntax.Attribute `json:"-"`
-	Node     *hclsyntax.Block     `json:"-"`
+	Signature   string `json:"signature"`
+	Resolved    bool   `json:"resolved"`
+	AppliedLine int    `json:"appliedLine,omitempty"`
+	anchor      string
+	ID          string               `json:"id"`
+	Rule        string               `json:"rule"`
+	Severity    string               `json:"severity"`
+	Message     string               `json:"message"`
+	File        string               `json:"file"`
+	Resource    string               `json:"resource"`
+	Line        int                  `json:"line"`
+	Key         string               `json:"key,omitempty"`
+	Manual      string               `json:"manual,omitempty"`
+	Before      string               `json:"before,omitempty"`
+	After       string               `json:"after,omitempty"`
+	Edits       []Edit               `json:"-"`
+	Target      *hclsyntax.Attribute `json:"-"`
+	Node        *hclsyntax.Block     `json:"-"`
 }
 
 type Edit struct {
@@ -167,6 +171,9 @@ func Check(p *Project, policy Policy) []Finding {
 		for i := range p.Resources {
 			out = append(out, rule.Check(c, &p.Resources[i])...)
 		}
+	}
+	for i := range out {
+		out[i].Signature, out[i].anchor = findingSignature(p, out[i])
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].File != out[j].File {

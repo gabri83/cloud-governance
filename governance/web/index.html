@@ -11,17 +11,19 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
   <title>Cloud Governance Checker</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/importer.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#workspace">Skip to workspace</a>
   <aside class="rail">
     <a class="brand" href="/" aria-label="Cloud Governance Checker home"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 2 29 7v11c0 8-7 13-13 16C10 31 3 26 3 18V7Z"/><path d="m9 17 5 5 10-11"/></svg><span>Cloud Governance<br><strong>Checker</strong></span></a>
-    <div class="rail-link" aria-current="page"><span aria-hidden="true">⌕</span> Terraform scanner</div>
+    <nav class="workspace-nav" aria-label="Workspace"><button class="rail-link" data-workspace="scanner" aria-current="page">Terraform scanner</button><button class="rail-link" data-workspace="importer">Terraformer imports</button></nav>
     <p class="rail-note">AWS resources<br><span>Source-level analysis</span></p>
-    <div class="rail-bottom"><span class="status-dot"></span> Local workspace<p>No cloud credentials needed to scan. Terraform is never executed.</p></div>
+    <div class="rail-bottom"><span class="status-dot"></span> Local workspace<p>Scan source without credentials. Import cloud infrastructure with your server's credentials.</p></div>
   </aside>
   <main id="workspace">
-    <header class="topbar"><span>Workspace <span class="slash">/</span> Terraform scanner</span><span class="local">HCL v2 parser</span></header>
+    <header class="topbar"><span>Workspace <span class="slash">/</span> <span id="workspace-name">Terraform scanner</span></span><span id="workspace-kind" class="local">HCL v2 parser</span></header>
+    <div id="scanner-workspace">
     <section class="page-heading"><div><h1>Check your infrastructure.</h1><p>Find tagging gaps and security risks before they reach the cloud.</p></div><button id="new-scan" class="secondary" hidden>New scan</button></section>
     <section id="input-panel" class="input-panel" aria-labelledby="input-title">
       <div class="section-title"><h2 id="input-title">Terraform source</h2><span>.tf files only · up to 100 files · 4 MiB total</span></div>
@@ -54,8 +56,8 @@ allowed_values:
         <div><span>Tag compliance</span><strong id="compliance">—</strong><span class="unit">%</span></div>
         <div class="severity-summary"><span>Findings by severity</span><div id="severity-counts"></div></div>
       </div>
-      <p class="review-note">Fixes download as a ZIP. Generated inputs need approved values; unresolved expressions remain flagged. Review <code>terraform plan</code> before deploying.</p>
-      <div class="findings-toolbar"><h3 id="finding-title">Findings</h3><div><label class="sr-only" for="search">Filter findings</label><input type="search" id="search" placeholder="Filter by resource or rule"><label class="sr-only" for="severity">Severity</label><select id="severity"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></div></div>
+      <p class="review-note">Apply all fixes downloads a ZIP and rechecks the corrected source here. Verified resolutions turn green; required inputs remain flagged. No cloud changes are applied. Review <code>terraform plan</code> before deploying.</p>
+      <div class="findings-toolbar"><h3 id="finding-title">Findings</h3><div><label class="sr-only" for="search">Filter findings</label><input type="search" id="search" placeholder="Filter by resource or rule"><label class="sr-only" for="severity">Severity or status</label><select id="severity"><option value="">All findings</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option value="resolved">Resolved</option></select></div></div>
       <div class="inspection">
         <div class="table-wrap"><table><caption class="sr-only">Findings grouped by file and resource. Select a finding to jump to its source line.</caption><thead><tr><th>Severity</th><th>Finding / resource</th><th>Line</th></tr></thead><tbody id="findings"></tbody></table><p id="no-findings" class="passed" hidden></p></div>
         <section class="source-panel" aria-labelledby="code-title"><div class="source-header"><h3 id="code-title">Source</h3><span id="source-location"></span></div><pre id="code" tabindex="0"></pre></section>
@@ -64,7 +66,37 @@ allowed_values:
       <section class="integration" aria-labelledby="pr-title"><h3 id="pr-title">Send fixes for review</h3><p class="hint">Create a new branch and draft PR in a repository you can write to. Existing files must match the scanned source.</p><div class="integration-action"><label class="sr-only" for="pr-repository">Target GitHub repository URL</label><input id="pr-repository" type="url" placeholder="https://github.com/owner/repository"><button id="create-pr" class="secondary" disabled>Create pull request</button></div><p id="pr-config" class="hint">Checking server configuration…</p><p id="pr-result" role="status"></p></section>
       <section class="integration" aria-labelledby="ci-title"><h3 id="ci-title">Keep governance in your pull requests</h3><p class="hint">Download a GitHub Actions workflow using this tagging policy. It fails on critical findings. Publish the checker at the repository and revision below first.</p><div class="ci-fields"><div><label for="checker-repo">Published checker repository</label><input id="checker-repo" value="gabri83/terraformer"></div><div><label for="checker-ref">Checker revision <span class="hint">(commit SHA recommended)</span></label><input id="checker-ref" value="master"></div></div><button id="workflow" class="secondary">Download CI workflow</button><p class="hint">Save as <code>.github/workflows/cloud-governance.yml</code> in the Terraform repository. No GitHub token is needed in the generated workflow.</p></section>
     </section>
-    <footer>Cloud Governance Checker <span>Built on Terraformer · AWS first · No Terraform execution</span></footer>
+    </div>
+    <section id="importer-workspace" hidden aria-labelledby="importer-title">
+      <div class="page-heading"><div><h1 id="importer-title">Bring your cloud into code.</h1><p>Use Terraformer to import existing infrastructure, then inspect the generated Terraform.</p></div></div>
+      <div class="input-panel">
+        <div class="section-title"><h2>Terraformer import</h2><span id="importer-connection">Checking installation...</span></div>
+        <p id="importer-setup" class="hint" role="status"></p>
+        <p class="review-note">Imports and import plans read live cloud infrastructure using trusted provider plugins and the server's credentials. They do not run <code>terraform apply</code>. Never enter credentials here.</p>
+        <form id="import-form">
+          <fieldset id="import-fields" disabled>
+            <legend class="sr-only">Import settings</legend>
+            <div class="ci-fields"><div><label for="import-provider">Cloud provider</label><select id="import-provider"></select></div><div><label for="import-operation">Operation</label><select id="import-operation"><option value="import">Import infrastructure</option><option value="plan">Plan an import</option></select></div></div>
+            <p class="hint">An import plan is Terraformer's saved discovery result, not a deployment plan from <code>terraform plan</code>.</p>
+            <div class="import-config">
+              <div><label for="import-resources">Resource types</label><select id="import-resources" multiple size="8" required aria-describedby="resource-help"></select><p id="resource-help" class="hint">Select 1–50 types. Use Command or Ctrl to select multiple types on desktop.</p></div>
+              <div id="provider-options" class="provider-options"></div>
+            </div>
+            <details class="policy"><summary>Import options</summary><label for="import-excludes">Exclude resource types <span class="hint">(comma-separated)</span></label><input id="import-excludes" placeholder="subnet,nacl"><label for="import-filters">Terraformer filters <span class="hint">(one per line)</span></label><textarea id="import-filters" rows="3" placeholder="Type=sg;Name=id;Value=sg-example" spellcheck="false"></textarea><div class="import-checks"><label><input id="import-connect" type="checkbox" checked> Connect related resources</label><label><input id="import-compact" type="checkbox"> Compact output</label><label><input id="import-no-sort" type="checkbox"> Preserve Terraformer ordering</label></div></details>
+            <div class="input-actions"><p class="hint">Credentials and initialized provider plugins must already be configured on the server.</p><button id="run-import" class="primary" type="submit">Run Terraformer</button></div>
+          </fieldset>
+        </form>
+        <p id="import-error" class="error" role="alert" hidden></p>
+      </div>
+      <section id="import-job" class="integration" hidden aria-labelledby="import-job-title">
+        <div class="section-title"><h2 id="import-job-title">Import progress</h2><span id="import-job-state"></span></div>
+        <p id="import-status" role="status" aria-live="polite"></p>
+        <div class="import-job-actions"><button id="cancel-import" class="secondary" hidden>Cancel operation</button><button id="refresh-import" class="secondary">Refresh status</button><button id="download-import" class="secondary" hidden>Download generated files</button><button id="execute-plan" class="secondary" hidden>Import this plan</button><button id="scan-import" class="primary" hidden>Scan generated Terraform</button></div>
+        <p class="hint">Downloads can contain sensitive Terraform state and plan data. Jobs expire after 30 minutes or when the app restarts. Only AWS imports can be checked by the governance rules today.</p>
+        <ul id="import-artifacts" class="import-artifacts" aria-label="Generated files"></ul>
+      </section>
+    </section>
+    <footer>Cloud Governance Checker <span>Built on Terraformer · AWS governance · Local workspace</span></footer>
   </main>
 </body>
 </html>

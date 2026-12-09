@@ -14,6 +14,11 @@ go run ./cmd/governance
 Upload `.tf` files, paste HCL, or import a public GitHub repository. Inspect findings
 and before/after fixes, download corrected files, create a review PR using a
 server-side `GITHUB_TOKEN`, or generate a GitHub Actions workflow.
+**Apply all fixes** refreshes scores and marks verified resolutions green.
+The **Terraformer imports** workspace exposes provider/resource selection, live
+imports, saved import plans, downloads, and AWS source handoff to the checker.
+It requires a server-installed Terraformer binary, provider plugins, and cloud
+credentials; scanning alone needs none of these.
 See the [checker guide](docs/governance-checker.md) for policies, demo projects,
 CI commands, scoring, and remediation limitations.
 

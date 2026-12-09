@@ -229,11 +229,8 @@ func pullRequestBody(result *FixResult) string {
 			continue
 		}
 		state := "fixed"
-		for _, remaining := range result.Remaining {
-			if remaining.File == f.File && remaining.Resource == f.Resource && remaining.Rule == f.Rule {
-				state = "configurable proposal — requires review"
-				break
-			}
+		if !f.Resolved {
+			state = "configurable proposal — requires review"
 		}
 		fmt.Fprintf(&body, "- `%s` `%s` `%s`: %s (%s)\n", markdownCode(f.File), markdownCode(f.Resource), f.Rule, f.Message, state)
 	}

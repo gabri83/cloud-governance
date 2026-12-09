@@ -99,7 +99,12 @@ func inputProject(r *http.Request, input Input) (*Project, error) {
 }
 
 func NewHandler() http.Handler {
+	return newHandler(newTerraformerService())
+}
+
+func newHandler(importer *terraformerService) http.Handler {
 	mux := http.NewServeMux()
+	importer.register(mux)
 	mux.HandleFunc("/api/workflow", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			http.Error(w, "POST required", 405)
@@ -186,7 +191,7 @@ func NewHandler() http.Handler {
 			return
 		}
 	})
-	for _, route := range []string{"/api/analyze", "/api/fixes"} {
+	for _, route := range []string{"/api/analyze", "/api/fixes", "/api/apply-fixes"} {
 		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != "POST" {
 				http.Error(w, "POST required", 405)
@@ -202,10 +207,18 @@ func NewHandler() http.Handler {
 				http.Error(w, err.Error(), 422)
 				return
 			}
-			if r.URL.Path == "/api/fixes" {
+			if r.URL.Path == "/api/fixes" || r.URL.Path == "/api/apply-fixes" {
 				data, err := FixedArchive(result)
 				if err != nil {
 					http.Error(w, "cannot create fixes archive", 500)
+					return
+				}
+				if r.URL.Path == "/api/apply-fixes" {
+					w.Header().Set("Content-Type", "application/json")
+					json.NewEncoder(w).Encode(struct {
+						Result  *FixResult `json:"result"`
+						Archive []byte     `json:"archive"`
+					}{result, data})
 					return
 				}
 				w.Header().Set("Content-Type", "application/zip")

@@ -271,6 +271,7 @@ func GenerateFixes(p *Project, policy Policy) (*FixResult, error) {
 		return nil, err
 	}
 	remaining := Check(fixed, policy)
+	markResolved(findings, remaining, fixed)
 	return &FixResult{Files: files, OriginalFiles: p.Files, Findings: findings, Remaining: remaining, Summary: Summarize(p, findings), AfterSummary: Summarize(fixed, remaining)}, nil
 }
 

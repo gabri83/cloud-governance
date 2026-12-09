@@ -4,6 +4,9 @@ let mode = "paste";
 let currentInput = null;
 let analysis = null;
 let selected = null;
+let applied = false;
+let fixedArchive = null;
+let resultsBusy = false;
 const severities = ["critical", "high", "medium", "low"];
 const showError = (error) => { $("error").textContent = error.message || String(error); $("error").hidden = false; };
 function chooseMode(next) {
@@ -62,12 +65,24 @@ $("scan").addEventListener("click", async () => {
     if (mode === "paste") { if (!$("source").value.trim()) throw new Error("Paste Terraform code before scanning."); input.code = $("source").value; }
     if (mode === "upload") input.files = await readFiles($("files").files);
     if (mode === "repo") { if (!$("repository").value.trim()) throw new Error("Enter a public GitHub repository URL."); input.repository = $("repository").value.trim(); }
+    await analyzeInput(input);
+  } catch (e) { showError(e); $("status").textContent = "Scan not completed. Correct the input and try again."; }
+  finally { $("scan").disabled = false; $("scan").textContent = "Scan Terraform →"; }
+});
+async function analyzeInput(input) {
+    if (resultsBusy) throw new Error("Wait for the current scan, fixes or pull request operation to finish.");
+    resultsBusy = true;
+    try {
     const result = await (await request("/api/analyze", input)).json();
     currentInput = input;
     // Imported sources are returned to support line navigation and exact fix review.
     if (result.originalFiles) currentInput = { files: result.originalFiles, policy: input.policy };
     analysis = result;
     selected = null;
+    applied = false;
+    fixedArchive = null;
+    $("download").textContent = "Apply all fixes ↓";
+    $("code-title").textContent = "Source";
     $("search").value = "";
     $("severity").value = "";
     $("pr-result").replaceChildren();
@@ -75,22 +90,35 @@ $("scan").addEventListener("click", async () => {
     $("new-scan").hidden = false;
     $("input-panel").hidden = true;
     $("status").textContent = `Scan complete. ${result.findings.length} findings. No Terraform was executed.`;
-    $("score").textContent = result.summary.score;
-    $("compliance").textContent = result.summary.tagCompliance;
-    $("scope").textContent = `${result.files.length} files · ${result.summary.resources} AWS resources · proposed score after fixes: ${result.afterSummary.score}/100`;
-    $("severity-counts").replaceChildren();
-    severities.forEach((severity) => { const item = document.createElement("span"); item.className = severity; const count = document.createElement("b"); count.textContent = result.summary.severity[severity]; item.append(count, document.createTextNode(severity)); $("severity-counts").append(item); });
-    $("finding-title").textContent = `Findings (${result.findings.length})`;
+    renderSummary();
     $("fix-panel").hidden = true;
     renderFindings();
     if (result.findings.length) selectFinding(result.findings[0]);
     else renderCode((currentInput.files || [{ name: "main.tf", code: currentInput.code }])[0], 0);
-  } catch (e) { showError(e); $("status").textContent = "Scan not completed. Correct the input and try again."; }
-  finally { $("scan").disabled = false; $("scan").textContent = "Scan Terraform →"; }
-});
+    } finally { resultsBusy = false; }
+}
+function renderSummary() {
+    const summary = applied ? analysis.afterSummary : analysis.summary;
+    $("score").textContent = summary.score;
+    $("compliance").textContent = summary.tagCompliance;
+    $("scope").textContent = applied
+      ? `Rechecked fixed source · ${analysis.files.length} files · ${summary.resources} AWS resources · score ${analysis.summary.score} → ${summary.score}/100`
+      : `${analysis.files.length} files · ${summary.resources} AWS resources · proposed score after fixes: ${analysis.afterSummary.score}/100`;
+    $("severity-counts").replaceChildren();
+    severities.forEach((severity) => { const item = document.createElement("span"); item.className = severity; const count = document.createElement("b"); count.textContent = summary.severity[severity]; item.append(count, document.createTextNode(severity)); $("severity-counts").append(item); });
+    const resolved = analysis.findings.filter((f) => f.resolved).length;
+    $("finding-title").textContent = applied ? `Findings (${analysis.remaining.length} open · ${resolved} resolved)` : `Findings (${analysis.findings.length})`;
+}
+function displayedFindings() {
+  if (!applied) return analysis.findings;
+  const known = new Set(analysis.findings.map((f) => f.signature));
+  return [...analysis.findings, ...analysis.remaining.filter((f) => !known.has(f.signature))];
+}
+function findingLine(f) { return applied ? f.appliedLine || analysis.remaining.find((r) => r.signature === f.signature)?.line || 0 : f.line; }
 function visibleFindings() {
   const search = $("search").value.toLowerCase();
-  return analysis.findings.filter((f) => (!$("severity").value || f.severity === $("severity").value) && `${f.file} ${f.resource} ${f.rule} ${f.message}`.toLowerCase().includes(search));
+  const filter = $("severity").value;
+  return displayedFindings().filter((f) => (!filter || (filter === "resolved" ? applied && f.resolved : (!applied || !f.resolved) && f.severity === filter)) && `${f.file} ${f.resource} ${f.rule} ${f.message}`.toLowerCase().includes(search));
 }
 function renderFindings() {
   const rows = $("findings");
@@ -101,11 +129,11 @@ function renderFindings() {
     const next = f.file + " · " + f.resource;
     if (next !== group) { const row = rows.insertRow(); row.className = "file-group"; const cell = row.insertCell(); cell.colSpan = 3; cell.textContent = next; group = next; }
     const row = rows.insertRow();
-    if (selected === f.id) row.className = "selected";
-    const badge = document.createElement("span"); badge.className = "badge " + f.severity; badge.textContent = f.severity; row.insertCell().append(badge);
+    row.className = [selected === f.signature ? "selected" : "", applied && f.resolved ? "resolved" : ""].join(" ");
+    const badge = document.createElement("span"); badge.className = "badge " + (applied && f.resolved ? "passed" : f.severity); badge.textContent = applied && f.resolved ? "Resolved" : f.severity; row.insertCell().append(badge);
     const button = document.createElement("button"); button.className = "finding-button"; button.textContent = f.message; button.addEventListener("click", () => selectFinding(f));
     const rule = document.createElement("span"); rule.className = "resource-name"; rule.textContent = f.rule;
-    row.insertCell().append(button, rule); row.insertCell().textContent = f.line;
+    row.insertCell().append(button, rule); row.insertCell().textContent = findingLine(f) || "—";
   });
   $("no-findings").hidden = findings.length > 0;
   $("no-findings").textContent = analysis.findings.length ? "No findings match these filters." : "Passed. No issues found by the enabled rules.";
@@ -126,12 +154,12 @@ function renderCode(file, line) {
   if (highlighted) $("code").scrollTop = Math.max(0, highlighted.offsetTop - $("code").offsetTop - 100);
 }
 function selectFinding(f) {
-  selected = f.id;
+  selected = f.signature;
   renderFindings();
-  const files = currentInput.files || [{ name: "main.tf", code: currentInput.code || "" }];
-  renderCode(files.find((file) => file.name === f.file) || { name: f.file, code: f.before }, f.line);
+  const files = applied ? analysis.files : currentInput.files || [{ name: "main.tf", code: currentInput.code || "" }];
+  renderCode(files.find((file) => file.name === f.file) || { name: f.file, code: f.before || "" }, findingLine(f));
   $("fix-panel").hidden = false;
-  $("fix-title").textContent = "Proposed fix · " + f.resource;
+  $("fix-title").textContent = (applied && f.resolved ? "Resolved · " : applied ? "Still requires review · " : "Proposed fix · ") + f.resource;
   $("fix-rule").textContent = f.rule;
   $("fix-message").textContent = f.message;
   $("fix-note").hidden = !f.manual;
@@ -146,8 +174,33 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 $("download").addEventListener("click", async () => {
+  if (resultsBusy) { showError(new Error("Wait for the current results operation to finish.")); return; }
+  resultsBusy = true;
   $("download").disabled = true;
-  try { download(await (await request("/api/fixes", currentInput)).blob(), "governance-fixes.zip"); $("status").textContent = "Fixed files downloaded. Supply required inputs and review the included notes before deploying."; } catch (e) { showError(e); } finally { $("download").disabled = false; }
+  $("new-scan").disabled = true;
+  $("error").hidden = true;
+  try {
+    if (!applied) {
+      const payload = await (await request("/api/apply-fixes", currentInput)).json();
+      const bytes = Uint8Array.from(atob(payload.archive), (char) => char.charCodeAt(0));
+      fixedArchive = new Blob([bytes], { type: "application/zip" });
+      analysis = payload.result;
+      applied = true;
+      $("search").value = "";
+      $("severity").value = "";
+      $("code-title").textContent = "Fixed source";
+      $("download").textContent = "Download fixed files ↓";
+      renderSummary();
+      renderFindings();
+      const finding = displayedFindings().find((f) => f.signature === selected) || displayedFindings()[0];
+      if (finding) selectFinding(finding);
+      else renderCode(analysis.files[0], 0);
+    }
+    download(fixedArchive, "governance-fixes.zip");
+    const resolved = analysis.findings.filter((f) => f.resolved).length;
+    $("status").textContent = `${resolved} findings verified resolved; ${analysis.remaining.length} still need review or approved inputs. Scores reflect the rechecked fixed source. Files downloaded; no cloud changes applied.`;
+  } catch (e) { showError(e); }
+  finally { resultsBusy = false; $("download").disabled = false; $("new-scan").disabled = false; }
 });
 $("new-scan").addEventListener("click", () => { $("input-panel").hidden = false; $("results").hidden = true; $("new-scan").hidden = true; $("error").hidden = true; $("status").textContent = ""; $("source").focus(); });
 fetch("/api/config").then((response) => {
@@ -160,6 +213,8 @@ fetch("/api/config").then((response) => {
 $("create-pr").addEventListener("click", async () => {
   $("error").hidden = true;
   if (!$("pr-repository").value.trim()) { showError(new Error("Enter the target GitHub repository URL.")); return; }
+  if (resultsBusy) { showError(new Error("Wait for the current results operation to finish.")); return; }
+  resultsBusy = true;
   $("create-pr").disabled = true;
   $("new-scan").disabled = true;
   $("pr-result").textContent = "Verifying the target revision and creating a review branch…";
@@ -168,7 +223,7 @@ $("create-pr").addEventListener("click", async () => {
     const link = document.createElement("a"); link.href = result.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = "Open draft pull request";
     $("pr-result").replaceChildren(link, document.createTextNode(` · score ${result.before}/100 → ${result.after}/100`));
   } catch (error) { showError(error); $("pr-result").textContent = "The pull request was not confirmed. Check the error before retrying."; }
-  finally { $("create-pr").disabled = false; $("new-scan").disabled = false; }
+  finally { resultsBusy = false; $("create-pr").disabled = false; $("new-scan").disabled = false; }
 });
 $("workflow").addEventListener("click", async () => {
   $("workflow").disabled = true;
