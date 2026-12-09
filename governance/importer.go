@@ -45,8 +45,9 @@ type TerraformerCapabilities struct {
 }
 
 type TerraformerProviderInfo struct {
-	Resources []string `json:"resources"`
-	Options   []string `json:"options"`
+	RequiredOptions []string `json:"requiredOptions"`
+	Resources       []string `json:"resources"`
+	Options         []string `json:"options"`
 }
 
 type TerraformerRequest struct {
@@ -235,7 +236,12 @@ func (s *terraformerService) provider(ctx context.Context, name string) (Terrafo
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	output, err := s.run(ctx, s.workdir, []string{"import", name, "list"}, true)
+	listArgs := []string{"import", name, "list"}
+	// Cobra requires a project even for Google's metadata-only list subcommand.
+	if name == "google" {
+		listArgs = append(listArgs, "--projects=governance-resource-catalog")
+	}
+	output, err := s.run(ctx, s.workdir, listArgs, true)
 	if err != nil {
 		return TerraformerProviderInfo{}, fmt.Errorf("cannot list provider resources; check the Terraformer installation")
 	}
@@ -263,6 +269,9 @@ func (s *terraformerService) provider(ctx context.Context, name string) (Terrafo
 	}
 	sort.Strings(info.Resources)
 	sort.Strings(info.Options)
+	if name == "google" {
+		info.RequiredOptions = []string{"projects"}
+	}
 	s.providerInfo[name] = info
 	return info, nil
 }
@@ -286,6 +295,11 @@ func (s *terraformerService) validate(ctx context.Context, input TerraformerRequ
 	info, err := s.provider(ctx, input.Provider)
 	if err != nil {
 		return nil, err
+	}
+	for _, name := range info.RequiredOptions {
+		if strings.TrimSpace(input.Options[name]) == "" {
+			return nil, fmt.Errorf("provider scope option %s is required", name)
+		}
 	}
 	if len(input.Resources) == 0 || len(input.Resources) > 50 || len(input.Excludes) > 50 || len(input.Filters) > 10 || len(input.Options) > len(scopeOptions) {
 		return nil, fmt.Errorf("select 1-50 resources, at most 50 exclusions and 10 filters, with supported scope options only")

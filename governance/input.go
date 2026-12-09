@@ -40,6 +40,7 @@ type Resource struct {
 }
 
 type Project struct {
+	Provider  string                     `json:"provider"`
 	Files     []File                     `json:"files"`
 	Resources []Resource                 `json:"resources"`
 	Bodies    map[string]*hclsyntax.Body `json:"-"`
@@ -97,10 +98,10 @@ func Parse(files []File) (*Project, error) {
 			if len(b.Labels) != 2 {
 				return nil, fmt.Errorf("resource blocks require type and name in %s", file.Name)
 			}
-			if strings.HasPrefix(b.Labels[0], "aws_") {
+			{
 				key := path.Dir(file.Name) + ":" + strings.Join(b.Labels, ".")
 				if seen[key] {
-					return nil, fmt.Errorf("duplicate AWS resource address in the same Terraform directory")
+					return nil, fmt.Errorf("duplicate resource address in the same Terraform directory")
 				}
 				seen[key] = true
 				if len(p.Resources) >= MaxResources {

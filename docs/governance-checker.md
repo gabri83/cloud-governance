@@ -17,18 +17,22 @@ go run ./cmd/governance -listen 127.0.0.1:8080
 ```
 
 Open `http://127.0.0.1:8080`. Choose paste, multi-file upload, or an HTTPS public
-GitHub repository root URL. Imports use the default branch and the unauthenticated
+GitHub repository root URL. Select **Auto-detect**, **AWS**, **Azure**, or
+**Google Cloud**. Auto-detect dispatches each resource declaration to its matching
+rule pack, including mixed-provider source; explicit selection scopes cloud
+checks to that provider. Secret checks still inspect all supplied source.
+Imports use the default branch and the unauthenticated
 GitHub API; rate limits and private repositories produce explicit errors.
 
 The app binds only to loopback and checks Host/Origin to protect local write
 actions. It has no remote authentication and must not be reverse-proxied or
 exposed as a public service. The UI has no third-party scripts or fonts.
 
-Requests are limited to 100 `.tf` files, 1 MiB per file, 4 MiB total, 1,000 AWS
-resources, and 10,000 attributes. Fix generation accepts at most 2,000 findings;
+Requests are limited to 100 `.tf` files, 1 MiB per file, 4 MiB total, 1,000
+resource declarations, and 10,000 attributes. Fix generation accepts at most 2,000 findings;
 larger inputs must be split. Truncated GitHub trees and Terraform symlinks are
 rejected rather than silently scanned incompletely. `.tf.json`, Terraform
-state, `.tfvars`, remote modules, and live AWS infrastructure are out of scope
+state, `.tfvars`, remote modules, and live cloud infrastructure are out of scope
 for source-level governance analysis.
 
 ## Terraformer imports
@@ -71,9 +75,10 @@ redacted. Raw CLI output is never displayed or logged. Execution failures name
 the prerequisites to check; detailed importer diagnostics should only be
 investigated locally in the trusted provider workspace.
 
-For AWS output, **Scan generated Terraform** transfers only `.tf` source into
-the checker; its normal source-size limits still apply. Other providers remain
-available for import/download but are not claimed as governance-checked.
+For AWS, Azure and Google Cloud output, **Scan generated Terraform** transfers
+only `.tf` source into the matching checker rule pack; normal source-size limits
+still apply. Other providers remain available for import/download but are not
+claimed as governance-checked.
 
 ## Tagging policy
 
@@ -106,6 +111,22 @@ Other AWS resources are checked, but automatic tag fixes are limited to the
 taggable types declared in `rule_tags.go`, or resources already using `tags`.
 Unknown schemas require review instead of blindly adding unsupported arguments.
 
+Azure uses resource `tags` without AWS provider defaults. Google Cloud uses
+`labels`: policy keys are lowercased (`Owner` becomes `owner`, `CostCentre`
+becomes `costcentre`), while values retain their meaning and must satisfy label
+constraints. Colliding normalized policy keys and incompatible allowed values
+are rejected. Static Google provider `default_labels`, aliases and Terraform
+directory boundaries are respected. This initial label schema accepts lowercase
+ASCII letters, digits, underscores and hyphens, at most 63 characters.
+
+Azure tagging coverage includes resource groups, storage accounts, NSGs, virtual
+networks, managed disks, Linux/Windows VMs, MSSQL servers and databases. Google
+label coverage includes storage buckets, compute instances and compute disks.
+Other resource types are only assessed if a listed security rule covers them;
+otherwise they appear under **Not assessed**. AzureAD, Google SQL user labels,
+other cloud providers, modules and dynamically generated resources are not
+silently treated as compliant.
+
 ## Rules
 
 | ID | Severity | Check |
@@ -119,6 +140,26 @@ Unknown schemas require review instead of blindly adding unsupported arguments.
 | `RDS-PUBLIC` | high | Publicly accessible RDS instances |
 | `IAM-WILDCARD` | high | Wildcard Action/Resource in JSON, `jsonencode`, inline policies and policy-document data sources |
 | `SECRET` | critical | Credential-named literals, AWS key formats, private-key markers and sensitive variable defaults |
+| `AZURE-TAGS` | medium | Required Azure resource tags and allowed values |
+| `AZURE-STORAGE` | high | Explicit public-blob prevention; insecure/dynamic HTTPS and TLS settings |
+| `AZURE-BLOB-PUBLIC` | high | Anonymous blob/container access |
+| `AZURE-NSG-OPEN` | critical | Public TCP SSH/RDP/all-port access in inline and standalone NSG rules |
+| `AZURE-SQL-PUBLIC` | high | MSSQL server public network access |
+| `AZURE-SQL-ENCRYPTION` | high | Disabled or unverifiable MSSQL database transparent encryption |
+| `GCP-LABELS` | medium | Required Google labels, provider default labels, naming and allowed values |
+| `GCP-STORAGE` | high / medium | Public access prevention and uniform bucket-level access |
+| `GCP-FIREWALL-OPEN` | critical | Public SSH/RDP/all-port ingress; implicit Internet source ranges |
+| `GCP-SQL-PUBLIC` | high | Cloud SQL public IPv4; fixes preserve private network/PSC configuration |
+| `GCP-IAM` | critical / high | Public principals and basic Owner/Editor roles in project/bucket IAM |
+| `GCP-EXTERNAL-IP` | medium | External IPv4/IPv6 access configurations on compute instances |
+
+Azure HTTPS/TLS, private blob access and SQL encryption provider defaults are
+respected; Google-managed encryption at rest is not falsely reported missing
+just because a customer-managed key is absent. Cloud rules are bounded
+source-level checks, not complete provider-schema validation or certification.
+Review connectivity before disabling public endpoints, object ACLs or external
+IPs. Generated Cloud SQL network inputs require an existing VPC with private
+services access; no network or access permission is invented.
 
 JSON policies in heredocs are supported when static. Unresolved policies and
 dangerous ingress expressions are findings requiring review. A passing result is
@@ -162,12 +203,15 @@ snapshot migration. Rotate any real credentials that were exposed; deleting a
 literal does not revoke it.
 
 The governance score starts at 100. Critical/high/medium/low findings cost
-25/15/5/1 points respectively; the sum is divided by the number of AWS resource
+25/15/5/1 points respectively; the sum is divided by the number of assessed resource
 declarations (minimum one), rounded up, and the score is floored at zero.
-This transparent heuristic is not an AWS compliance certification.
-Tag compliance is the percentage of checked resource declarations with no
-tagging findings. Configuration-only resources are excluded. With no taggable
-resources it is 100% (vacuous compliance). Counts refer to declarations, not
+This transparent heuristic is not a compliance certification.
+Tag/label compliance is the percentage of metadata-checked declarations with no
+tagging/label findings. Configuration-only resources are excluded. With no
+metadata-covered resources, compliance is `null` in the API and **N/A** in the UI.
+Unsupported or excluded resources are listed as **Not assessed**, not counted in
+the score divisor or as passes. With no assessed resources, the score is `null`
+in the API and **Not assessed** in the UI. Partial coverage is shown explicitly. Counts refer to declarations, not
 expanded `count` or `for_each` instances. Proposed scores are recalculated from
 the generated source, including unresolved findings.
 
@@ -196,16 +240,21 @@ transport; running tests never creates a real PR.
 ```sh
 go build -o governance-checker ./cmd/governance
 ./governance-checker -check ./terraform -policy governance/tagging-policy.yml
-./governance-checker -check ./terraform -json
+./governance-checker -check ./terraform -provider auto -json
+./governance-checker -check ./terraform -provider azure
 ```
 
 Exit codes: `0` no critical findings, `1` critical findings exist, `2` invalid
-input, policy or invocation. Lower-severity findings remain visible but do not
-fail the build. Parse failures also fail CI rather than producing a false pass.
+input, policy, invocation or unsupported assessment coverage. Lower-severity
+findings remain visible but do not fail the build. Entirely unassessed source or
+unsupported resources inside the selected scope exit `2` rather than producing
+a false pass; explicitly excluded providers are reported but do not fail a
+valid scoped scan. Parse failures also fail CI rather than producing a false pass.
 CLI output includes locations and explanations, never source snippets or secret
 literals. The walker skips `.git`, `.terraform`, `vendor` and `node_modules`.
 
-In the UI, download a workflow after scanning; it includes your current policy.
+In the UI, download a workflow after scanning; it includes the scanned provider
+scope and policy. CLI workflow generation accepts `-provider` as well.
 Or generate one from the CLI:
 
 ```sh
@@ -232,13 +281,17 @@ as deployable infrastructure.
 
 ## Demo and development
 
-Three synthetic projects are available in the UI and
+Seven synthetic projects are available in the UI and
 [`governance/samples`](../governance/samples):
 
 - `clean`: tagged through provider defaults, S3 encryption and a public access block.
 - `missing-tags`: encrypted EBS with incomplete ownership tags.
 - `messy`: public S3, open administrative ports, unencrypted/public RDS, wildcard
   IAM and explicitly fake credentials. Never deploy this sample.
+- `azure-clean` / `azure-messy`: private HTTPS-only tagged storage versus public
+  blob permission, old TLS, missing tags and Internet-wide SSH.
+- `google-clean` / `google-messy`: provider-default labels and private storage
+  versus missing labels, public storage IAM and open administrative firewall rules.
 
 Run the checker independently of Terraformer's cloud-provider SDKs:
 
@@ -248,7 +301,7 @@ go vet ./governance ./cmd/governance
 ```
 
 Rules live in one `governance/rule_*.go` file each, exporting a `Rule` with `ID`,
-`Severity`, `Check` and `Fix` functions. Rules requiring non-resource syntax also
+`Provider`, `Severity`, `Check` and `Fix` functions. Rules requiring non-resource syntax also
 provide `ProjectCheck`. Register new rules in `Rules()` and add positive,
 negative and configurable-fix tests. Helpers for source ranges, related
 resources, typed input variables and nonconflicting edits are shared.

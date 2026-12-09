@@ -51,6 +51,9 @@ func createPullRequest(ctx context.Context, input PullRequestInput, transport ht
 	if err != nil {
 		return nil, err
 	}
+	if result.Summary.Assessed == 0 {
+		return nil, fmt.Errorf("no cloud resources are assessed in this provider scope; download source-only fixes instead")
+	}
 	for _, f := range result.Remaining {
 		if f.Rule == "SECRET" {
 			return nil, fmt.Errorf("unresolved hardcoded credentials remain; resolve overlapping fixes before committing any source")
@@ -223,6 +226,7 @@ func validSHA(s string) bool {
 func pullRequestBody(result *FixResult) string {
 	var body strings.Builder
 	fmt.Fprintf(&body, "## Cloud Governance Checker\n\nGovernance score: **%d/100 → %d/100** (static analysis only).\n\n", result.Summary.Score, result.AfterSummary.Score)
+	fmt.Fprintf(&body, "Provider scope: `%s`. %d of %d resource declarations assessed; %d not assessed. The score covers assessed resources only.\n\n", result.Summary.SelectedProvider, result.Summary.Assessed, result.Summary.Resources, len(result.Summary.Unassessed))
 	body.WriteString("## Findings addressed\n\n")
 	for _, f := range result.Findings {
 		if len(f.Edits) == 0 {

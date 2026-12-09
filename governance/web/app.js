@@ -8,6 +8,7 @@ let applied = false;
 let fixedArchive = null;
 let resultsBusy = false;
 const severities = ["critical", "high", "medium", "low"];
+const providerNames = { auto: "Auto-detect", aws: "AWS", azure: "Azure", google: "Google Cloud" };
 const showError = (error) => { $("error").textContent = error.message || String(error); $("error").hidden = false; };
 function chooseMode(next) {
   mode = next;
@@ -61,7 +62,7 @@ $("scan").addEventListener("click", async () => {
   $("scan").textContent = "Scanning…";
   $("status").textContent = "Parsing HCL and checking AWS governance rules…";
   try {
-    let input = { policy: $("policy").value };
+    let input = { policy: $("policy").value, provider: $("scan-provider").value };
     if (mode === "paste") { if (!$("source").value.trim()) throw new Error("Paste Terraform code before scanning."); input.code = $("source").value; }
     if (mode === "upload") input.files = await readFiles($("files").files);
     if (mode === "repo") { if (!$("repository").value.trim()) throw new Error("Enter a public GitHub repository URL."); input.repository = $("repository").value.trim(); }
@@ -76,13 +77,14 @@ async function analyzeInput(input) {
     const result = await (await request("/api/analyze", input)).json();
     currentInput = input;
     // Imported sources are returned to support line navigation and exact fix review.
-    if (result.originalFiles) currentInput = { files: result.originalFiles, policy: input.policy };
+    if (result.originalFiles) currentInput = { files: result.originalFiles, policy: input.policy, provider: input.provider || "auto" };
     analysis = result;
     selected = null;
     applied = false;
     fixedArchive = null;
     $("download").textContent = "Apply all fixes ↓";
     $("code-title").textContent = "Source";
+    $("scan-provider").value = currentInput.provider;
     $("search").value = "";
     $("severity").value = "";
     $("pr-result").replaceChildren();
@@ -99,11 +101,26 @@ async function analyzeInput(input) {
 }
 function renderSummary() {
     const summary = applied ? analysis.afterSummary : analysis.summary;
-    $("score").textContent = summary.score;
-    $("compliance").textContent = summary.tagCompliance;
-    $("scope").textContent = applied
-      ? `Rechecked fixed source · ${analysis.files.length} files · ${summary.resources} AWS resources · score ${analysis.summary.score} → ${summary.score}/100`
-      : `${analysis.files.length} files · ${summary.resources} AWS resources · proposed score after fixes: ${analysis.afterSummary.score}/100`;
+    $("score").textContent = summary.score ?? "Not assessed";
+    $("score").classList.toggle("unassessed-score", summary.score == null);
+    $("score-unit").hidden = summary.score == null;
+    $("compliance").textContent = summary.tagCompliance ?? "N/A";
+    $("compliance-unit").hidden = summary.tagCompliance == null;
+    const detected = summary.providers.map((provider) => providerNames[provider] || provider).join(", ") || "no cloud resource declarations";
+    const scope = `${providerNames[summary.selectedProvider]} · detected: ${detected} · ${summary.assessed}/${summary.resources} resources assessed`;
+    const scoreChange = applied
+      ? `score ${analysis.summary.score ?? "not assessed"} → ${summary.score == null ? "not assessed" : summary.score + "/100"}`
+      : `proposed score after fixes: ${analysis.afterSummary.score == null ? "not assessed" : analysis.afterSummary.score + "/100"}`;
+    $("scope").textContent = `${applied ? "Rechecked fixed source · " : ""}${scope} · ${scoreChange}`;
+    $("coverage-panel").hidden = summary.unassessed.length === 0;
+    $("coverage-title").textContent = `Not assessed (${summary.unassessed.length})`;
+    $("unassessed-resources").replaceChildren(...summary.unassessed.map((resource) => {
+      const item = document.createElement("li");
+      const name = document.createElement("code"); name.textContent = resource.resource;
+      item.append(name, document.createTextNode(` · ${resource.file} · ${resource.reason}`));
+      return item;
+    }));
+    $("download").disabled = summary.assessed === 0 && analysis.findings.length === 0;
     $("severity-counts").replaceChildren();
     severities.forEach((severity) => { const item = document.createElement("span"); item.className = severity; const count = document.createElement("b"); count.textContent = summary.severity[severity]; item.append(count, document.createTextNode(severity)); $("severity-counts").append(item); });
     const resolved = analysis.findings.filter((f) => f.resolved).length;
@@ -136,7 +153,12 @@ function renderFindings() {
     row.insertCell().append(button, rule); row.insertCell().textContent = findingLine(f) || "—";
   });
   $("no-findings").hidden = findings.length > 0;
-  $("no-findings").textContent = analysis.findings.length ? "No findings match these filters." : "Passed. No issues found by the enabled rules.";
+  const summary = applied ? analysis.afterSummary : analysis.summary;
+  $("no-findings").className = summary.coverage === "assessed" ? "passed" : "medium";
+  $("no-findings").textContent = analysis.findings.length ? "No findings match these filters."
+    : summary.coverage === "not_assessed" ? "Not assessed. No supported resource checks apply to this selection."
+    : summary.coverage === "partial" ? "No findings in the assessed scope. Other resources remain Not assessed; see coverage details."
+    : "Passed. No issues found by the enabled rules.";
 }
 function renderCode(file, line) {
   $("code").replaceChildren();
@@ -228,7 +250,7 @@ $("create-pr").addEventListener("click", async () => {
 $("workflow").addEventListener("click", async () => {
   $("workflow").disabled = true;
   try {
-    const response = await request("/api/workflow", { repository: $("checker-repo").value.trim(), ref: $("checker-ref").value.trim(), policy: currentInput.policy });
+    const response = await request("/api/workflow", { repository: $("checker-repo").value.trim(), ref: $("checker-ref").value.trim(), policy: currentInput.policy, provider: currentInput.provider });
     download(await response.blob(), "cloud-governance.yml");
     $("status").textContent = "Workflow downloaded. Publish the checker revision, then add this file under .github/workflows/ in the Terraform repository.";
   } catch (error) { showError(error); }

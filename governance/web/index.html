@@ -18,7 +18,7 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
   <aside class="rail">
     <a class="brand" href="/" aria-label="Cloud Governance Checker home"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 2 29 7v11c0 8-7 13-13 16C10 31 3 26 3 18V7Z"/><path d="m9 17 5 5 10-11"/></svg><span>Cloud Governance<br><strong>Checker</strong></span></a>
     <nav class="workspace-nav" aria-label="Workspace"><button class="rail-link" data-workspace="scanner" aria-current="page">Terraform scanner</button><button class="rail-link" data-workspace="importer">Terraformer imports</button></nav>
-    <p class="rail-note">AWS resources<br><span>Source-level analysis</span></p>
+    <p class="rail-note">AWS · Azure · Google Cloud<br><span>Source-level analysis</span></p>
     <div class="rail-bottom"><span class="status-dot"></span> Local workspace<p>Scan source without credentials. Import cloud infrastructure with your server's credentials.</p></div>
   </aside>
   <main id="workspace">
@@ -27,6 +27,7 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
     <section class="page-heading"><div><h1>Check your infrastructure.</h1><p>Find tagging gaps and security risks before they reach the cloud.</p></div><button id="new-scan" class="secondary" hidden>New scan</button></section>
     <section id="input-panel" class="input-panel" aria-labelledby="input-title">
       <div class="section-title"><h2 id="input-title">Terraform source</h2><span>.tf files only · up to 100 files · 4 MiB total</span></div>
+      <div class="scan-provider"><div><label for="scan-provider">Cloud provider</label><select id="scan-provider" aria-describedby="scan-provider-help"><option value="auto">Auto-detect</option><option value="aws">AWS</option><option value="azure">Azure</option><option value="google">Google Cloud</option></select></div><p id="scan-provider-help" class="hint">Auto-detect runs every matching provider rule pack, including mixed-cloud projects. Other resources are marked Not assessed. Google metadata uses lowercase labels.</p></div>
       <div class="input-tabs" role="tablist" aria-label="Source type">
         <button id="paste-tab" role="tab" aria-selected="true" aria-controls="paste-panel" data-mode="paste">Paste code</button>
         <button id="upload-tab" role="tab" aria-selected="false" aria-controls="upload-panel" data-mode="upload" tabindex="-1">Upload files</button>
@@ -45,18 +46,19 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
   - Project
 allowed_values:
   Environment: [dev, staging, prod]</textarea></details>
-      <div class="input-actions"><div class="demo"><label for="demo">Try a demo</label><select id="demo"><option value="">Choose a project…</option><option value="clean">Clean infrastructure</option><option value="missing-tags">Missing tags</option><option value="messy">Security risks + missing tags</option></select></div><button id="scan" class="primary">Scan Terraform <span aria-hidden="true">→</span></button></div>
+      <div class="input-actions"><div class="demo"><label for="demo">Try a demo</label><select id="demo"><option value="">Choose a project…</option><option value="clean">AWS · Clean infrastructure</option><option value="missing-tags">AWS · Missing tags</option><option value="messy">AWS · Security + tagging risks</option><option value="azure-clean">Azure · Clean infrastructure</option><option value="azure-messy">Azure · Storage + network risks</option><option value="google-clean">Google Cloud · Clean infrastructure</option><option value="google-messy">Google Cloud · Storage + network risks</option></select></div><button id="scan" class="primary">Scan Terraform <span aria-hidden="true">→</span></button></div>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="results" hidden aria-labelledby="results-title">
       <div class="results-heading"><div><h2 id="results-title">Scan results</h2><p id="scope" class="hint"></p></div><button id="download" class="primary">Apply all fixes ↓</button></div>
       <div class="summary-strip">
-        <div><span>Governance score</span><strong id="score">—</strong><span class="unit"> / 100</span></div>
-        <div><span>Tag compliance</span><strong id="compliance">—</strong><span class="unit">%</span></div>
+        <div><span>Governance score</span><strong id="score">—</strong><span id="score-unit" class="unit"> / 100</span></div>
+        <div><span>Tag / label compliance</span><strong id="compliance">—</strong><span id="compliance-unit" class="unit">%</span></div>
         <div class="severity-summary"><span>Findings by severity</span><div id="severity-counts"></div></div>
       </div>
       <p class="review-note">Apply all fixes downloads a ZIP and rechecks the corrected source here. Verified resolutions turn green; required inputs remain flagged. No cloud changes are applied. Review <code>terraform plan</code> before deploying.</p>
+      <section id="coverage-panel" class="coverage-panel" aria-labelledby="coverage-title" hidden><h3 id="coverage-title">Not assessed</h3><p class="hint">The score covers assessed resources only. Resources outside the selected provider or implemented rule coverage are not counted as passed. Source-wide secret checks still run.</p><ul id="unassessed-resources"></ul></section>
       <div class="findings-toolbar"><h3 id="finding-title">Findings</h3><div><label class="sr-only" for="search">Filter findings</label><input type="search" id="search" placeholder="Filter by resource or rule"><label class="sr-only" for="severity">Severity or status</label><select id="severity"><option value="">All findings</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option value="resolved">Resolved</option></select></div></div>
       <div class="inspection">
         <div class="table-wrap"><table><caption class="sr-only">Findings grouped by file and resource. Select a finding to jump to its source line.</caption><thead><tr><th>Severity</th><th>Finding / resource</th><th>Line</th></tr></thead><tbody id="findings"></tbody></table><p id="no-findings" class="passed" hidden></p></div>
@@ -92,11 +94,11 @@ allowed_values:
         <div class="section-title"><h2 id="import-job-title">Import progress</h2><span id="import-job-state"></span></div>
         <p id="import-status" role="status" aria-live="polite"></p>
         <div class="import-job-actions"><button id="cancel-import" class="secondary" hidden>Cancel operation</button><button id="refresh-import" class="secondary">Refresh status</button><button id="download-import" class="secondary" hidden>Download generated files</button><button id="execute-plan" class="secondary" hidden>Import this plan</button><button id="scan-import" class="primary" hidden>Scan generated Terraform</button></div>
-        <p class="hint">Downloads can contain sensitive Terraform state and plan data. Jobs expire after 30 minutes or when the app restarts. Only AWS imports can be checked by the governance rules today.</p>
+        <p class="hint">Downloads can contain sensitive Terraform state and plan data. Jobs expire after 30 minutes or when the app restarts. AWS, Azure and Google Cloud imports can be sent to their governance rule packs; other providers remain downloadable.</p>
         <ul id="import-artifacts" class="import-artifacts" aria-label="Generated files"></ul>
       </section>
     </section>
-    <footer>Cloud Governance Checker <span>Built on Terraformer · AWS governance · Local workspace</span></footer>
+    <footer>Cloud Governance Checker <span>Built on Terraformer · Multi-cloud governance · Local workspace</span></footer>
   </main>
 </body>
 </html>

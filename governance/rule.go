@@ -33,6 +33,7 @@ type Finding struct {
 }
 
 type Edit struct {
+	Block     bool
 	File      string
 	Start     int
 	Attribute string
@@ -42,6 +43,7 @@ type Edit struct {
 }
 
 type Rule struct {
+	Provider     string
 	ID           string
 	Severity     string
 	Check        func(*Context, *Resource) []Finding
@@ -164,11 +166,21 @@ func Check(p *Project, policy Policy) []Finding {
 	c := &Context{p, policy}
 	out := []Finding{}
 	for _, rule := range Rules() {
+		provider := rule.Provider
+		if provider == "" {
+			provider = "aws"
+		}
+		if rule.ID != SecretsRule.ID && !p.selected(provider) {
+			continue
+		}
 		if rule.ProjectCheck != nil {
 			out = append(out, rule.ProjectCheck(c)...)
 			continue
 		}
 		for i := range p.Resources {
+			if rule.ID != SecretsRule.ID && ResourceProvider(p.Resources[i].Type) != provider {
+				continue
+			}
 			out = append(out, rule.Check(c, &p.Resources[i])...)
 		}
 	}
@@ -189,5 +201,7 @@ func Check(p *Project, policy Policy) []Finding {
 
 func Rules() []Rule {
 	return []Rule{TaggingRule, S3PublicRule, OpenIngressRule, S3EncryptionRule,
-		EBSEncryptionRule, RDSEncryptionRule, RDSPublicRule, IAMWildcardRule, SecretsRule}
+		EBSEncryptionRule, RDSEncryptionRule, RDSPublicRule, IAMWildcardRule, SecretsRule,
+		AzureTagsRule, AzureStorageRule, AzureBlobRule, AzureIngressRule, AzureSQLPublicRule, AzureSQLEncryptionRule,
+		GoogleLabelsRule, GoogleStorageRule, GoogleFirewallRule, GoogleSQLRule, GoogleIAMRule, GoogleExternalIPRule}
 }

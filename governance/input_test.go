@@ -29,7 +29,7 @@ locals {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Resources) != 1 || p.Resources[0].Name != "logs" || p.Resources[0].Line != 1 || p.Resources[0].Block == nil {
+	if len(p.Resources) != 2 || p.Resources[0].Name != "logs" || p.Resources[0].Line != 1 || p.Resources[0].Block == nil {
 		t.Fatalf("unexpected resources: %+v", p.Resources)
 	}
 	if p.Files[0].Code != code {

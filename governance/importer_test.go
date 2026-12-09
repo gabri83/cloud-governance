@@ -254,3 +254,35 @@ func TestImporterWithholdsEncodedCredentials(t *testing.T) {
 		t.Fatal("did not detect JSON-escaped server token")
 	}
 }
+
+func TestGoogleImportCatalogAndRequiredProject(t *testing.T) {
+	s := testImporter(t, nil)
+	base := s.run
+	s.run = func(ctx context.Context, dir string, args []string, capture bool) ([]byte, error) {
+		if len(args) > 2 && args[1] == "google" {
+			if !capture {
+				t.Fatal("catalog discovery attempted a cloud operation")
+			}
+			if args[2] == "--help" {
+				return []byte("--projects strings\n--regions strings\n"), nil
+			}
+			if strings.Join(args, " ") != "import google list --projects=governance-resource-catalog" {
+				t.Fatalf("invalid Google catalog command: %v", args)
+			}
+			return []byte("storage\n"), nil
+		}
+		return base(ctx, dir, args, capture)
+	}
+	info, err := s.provider(context.Background(), "google")
+	if err != nil || len(info.RequiredOptions) != 1 || info.RequiredOptions[0] != "projects" {
+		t.Fatalf("%+v %v", info, err)
+	}
+	input := TerraformerRequest{Operation: "import", Provider: "google", Resources: []string{"storage"}}
+	if _, err := s.validate(context.Background(), input); err == nil {
+		t.Fatal("allowed Google import without required project")
+	}
+	input.Options = map[string]string{"projects": "governance-demo"}
+	if _, err := s.validate(context.Background(), input); err != nil {
+		t.Fatal(err)
+	}
+}

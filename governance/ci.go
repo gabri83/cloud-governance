@@ -63,12 +63,19 @@ func ReadDirectory(root string) (*Project, error) {
 }
 
 type WorkflowInput struct {
+	Provider   string `json:"provider"`
 	Repository string `json:"repository"`
 	Ref        string `json:"ref"`
 	Policy     string `json:"policy"`
 }
 
 func GenerateWorkflow(input WorkflowInput) (string, error) {
+	if err := ValidateProvider(input.Provider); err != nil {
+		return "", err
+	}
+	if input.Provider == "" {
+		input.Provider = "auto"
+	}
 	if input.Repository == "" {
 		input.Repository = "gabri83/cloud-governance"
 	}
@@ -125,6 +132,6 @@ jobs:
         run: printf '%%s' "$GOVERNANCE_POLICY" | base64 --decode > "$RUNNER_TEMP/governance-policy.yml"
       - name: Fail on critical governance findings
         working-directory: governance-checker
-        run: go run ./cmd/governance -check "$GITHUB_WORKSPACE/terraform-source" -policy "$RUNNER_TEMP/governance-policy.yml"
-`, repo, input.Ref, base64.StdEncoding.EncodeToString([]byte(input.Policy))), nil
+        run: go run ./cmd/governance -check "$GITHUB_WORKSPACE/terraform-source" -provider %s -policy "$RUNNER_TEMP/governance-policy.yml"
+`, repo, input.Ref, base64.StdEncoding.EncodeToString([]byte(input.Policy)), input.Provider), nil
 }

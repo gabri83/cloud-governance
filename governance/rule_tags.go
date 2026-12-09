@@ -21,11 +21,21 @@ func fixTags(c *Context, r *Resource, f Finding) ([]Edit, string) {
 	if !taggable[r.Type] && r.Block.Body.Attributes["tags"] == nil {
 		return nil, "This resource type is not in the supported tagging schema; confirm AWS supports tags before editing."
 	}
+	return fixMetadata(c, r, TaggingRule, "tags", r.Block, checkTags(c, r), false)
+}
+
+func fixMetadata(c *Context, r *Resource, rule Rule, field string, node *hclsyntax.Block, issues []Finding, google bool) ([]Edit, string) {
+	if node == nil {
+		return nil, "Add the required provider configuration block before editing its metadata."
+	}
 	// All findings for one resource share this edit, so missing tags never overwrite one another.
 	var declarations []Edit
 	replacements := map[string]string{}
-	for _, issue := range checkTags(c, r) {
+	for _, issue := range issues {
 		validation := "length(trimspace(INPUT)) > 0"
+		if google {
+			validation = `can(regex("^[a-z0-9_-]{1,63}$", INPUT))`
+		}
 		if allowed := c.Policy.Allowed[issue.Key]; len(allowed) > 0 {
 			values := make([]string, len(allowed))
 			for i, v := range allowed {
@@ -45,11 +55,11 @@ func fixTags(c *Context, r *Resource, f Finding) ([]Edit, string) {
 		values = append(values, strconv.Quote(key)+" = "+replacements[key])
 	}
 	value := "{" + strings.Join(values, ",") + "}"
-	if a := r.Block.Body.Attributes["tags"]; a != nil {
+	if a := node.Body.Attributes[field]; a != nil {
 		original := c.Source(r.File)[a.Expr.Range().Start.Byte:a.Expr.Range().End.Byte]
 		value = "merge(" + original + ", " + value + ")"
 	}
-	return append(declarations, set(r, "tags", value)), "Supply the generated required tag inputs; their runtime values still need review."
+	return append(declarations, setNode(r.File, node, field, value)), "Supply the generated required metadata inputs; their runtime values still need review."
 }
 
 var taggable = map[string]bool{
@@ -135,6 +145,10 @@ func checkTags(c *Context, r *Resource) []Finding {
 	}
 	defaults, defaultsKnown := c.defaultTags(r)
 	own, ownKnown := tagValues(r.Block.Body)
+	return checkMetadataValues(c, r, TaggingRule, own, defaults, ownKnown, defaultsKnown, false)
+}
+
+func checkMetadataValues(c *Context, r *Resource, rule Rule, own, defaults map[string]cty.Value, ownKnown, defaultsKnown, google bool) []Finding {
 	out := []Finding{}
 	keys := append([]string(nil), c.Policy.Required...)
 	for k := range c.Policy.Allowed {
@@ -169,6 +183,8 @@ func checkTags(c *Context, r *Resource) []Finding {
 			}
 		} else if !isString {
 			message = fmt.Sprintf("Tag %s must have a string value.", key)
+		} else if google && !validGoogleLabel(value, false) {
+			message = fmt.Sprintf("Google label %s must use at most 63 lowercase letters, digits, underscores or hyphens.", key)
 		} else if allowed := c.Policy.Allowed[key]; len(allowed) > 0 {
 			valid := false
 			for _, a := range allowed {
@@ -181,7 +197,7 @@ func checkTags(c *Context, r *Resource) []Finding {
 			}
 		}
 		if message != "" {
-			f := finding(TaggingRule, r, message, key)
+			f := finding(rule, r, message, key)
 			if !ownKnown || !defaultsKnown {
 				f.Manual = "Resolve dynamic tags and provider defaults before changing them."
 			}

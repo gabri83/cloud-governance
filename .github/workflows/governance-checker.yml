@@ -20,11 +20,16 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race ./governance ./cmd/governance
-      - name: Check clean Terraform demo
-        run: go run ./cmd/governance -check governance/samples/clean
+      - name: Check clean Terraform demos across providers
+        run: |
+          for sample in clean azure-clean google-clean; do
+            go run ./cmd/governance -check "governance/samples/$sample" -provider auto
+          done
       - name: Confirm critical findings fail the checker
         run: |
           go build -o "$RUNNER_TEMP/governance-checker" ./cmd/governance
-          status=0
-          "$RUNNER_TEMP/governance-checker" -check governance/samples/messy || status=$?
-          test "$status" -eq 1
+          for sample in messy azure-messy google-messy; do
+            status=0
+            "$RUNNER_TEMP/governance-checker" -check "governance/samples/$sample" -provider auto || status=$?
+            test "$status" -eq 1
+          done

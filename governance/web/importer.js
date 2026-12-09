@@ -54,6 +54,8 @@ async function loadProvider() {
       input.placeholder = name === "regions" ? "eu-west-1,us-east-1" : name === "profile" ? "default" : "Use the server default";
       input.maxLength = 500;
       input.autocomplete = "off";
+      input.required = info.requiredOptions?.includes(name) || false;
+      if (input.required) { label.textContent += " (required)"; input.placeholder = name === "projects" ? "my-cloud-project" : "Required provider scope"; }
       $("provider-options").append(label, input);
     });
     $("import-fields").disabled = currentImport?.status === "running";
@@ -72,7 +74,7 @@ function renderImport(job) {
   $("cancel-import").hidden = job.status !== "running";
   $("download-import").hidden = job.status !== "succeeded" || !job.artifacts?.length;
   $("execute-plan").hidden = !job.canImportPlan;
-  $("scan-import").hidden = job.status !== "succeeded" || job.provider !== "aws" || !job.artifacts.some((file) => file.name.endsWith(".tf"));
+  $("scan-import").hidden = job.status !== "succeeded" || !["aws", "azure", "google"].includes(job.provider) || !job.artifacts.some((file) => file.name.endsWith(".tf"));
   $("import-artifacts").replaceChildren(...(job.artifacts || []).map((file) => {
     const item = document.createElement("li");
     const name = document.createElement("code"); name.textContent = file.name;
@@ -131,10 +133,11 @@ $("download-import").addEventListener("click", async () => {
   finally { $("download-import").disabled = false; }
 });
 $("scan-import").addEventListener("click", async () => {
+  const job = currentImport;
   $("scan-import").disabled = true;
   try {
-    const files = await (await importRead("/api/terraformer/jobs/" + currentImport.id + "/source")).json();
-    await analyzeInput({ files, policy: $("policy").value });
+    const files = await (await importRead("/api/terraformer/jobs/" + job.id + "/source")).json();
+    await analyzeInput({ files, policy: $("policy").value, provider: job.provider });
     chooseWorkspace("scanner");
     $("results").scrollIntoView({ block: "start" });
   } catch (error) { importError(error); }

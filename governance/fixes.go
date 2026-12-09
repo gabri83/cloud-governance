@@ -80,6 +80,7 @@ func applyEdits(p *Project, edits []Edit) ([]File, error) {
 			return nil, fmt.Errorf("cannot parse file for fixes")
 		}
 		nodes := map[int]*hclwrite.Block{}
+		parents := map[int]*hclwrite.Body{}
 		inline := map[int]bool{}
 		var pair func(*hclsyntax.Body, *hclwrite.Body) error
 		pair = func(s *hclsyntax.Body, w *hclwrite.Body) error {
@@ -89,6 +90,7 @@ func applyEdits(p *Project, edits []Edit) ([]File, error) {
 			}
 			for j := range sb {
 				nodes[sb[j].Range().Start.Byte] = wb[j]
+				parents[sb[j].Range().Start.Byte] = w
 				inline[sb[j].Range().Start.Byte] = sb[j].OpenBraceRange.Start.Line == sb[j].CloseBraceRange.Start.Line
 				if err := pair(sb[j].Body, wb[j].Body()); err != nil {
 					return err
@@ -130,7 +132,20 @@ func applyEdits(p *Project, edits []Edit) ([]File, error) {
 				return nil, fmt.Errorf("cannot locate original block for fix")
 			}
 			if e.Remove {
+				if e.Block {
+					parents[e.Start].RemoveBlock(b)
+					continue
+				}
 				b.Body().RemoveAttribute(e.Attribute)
+				continue
+			}
+			if e.Block {
+				add, diags := hclwrite.ParseConfig([]byte(e.Value), file.Name, hcl.InitialPos)
+				if diags.HasErrors() || len(add.Body().Blocks()) != 1 || add.Body().Blocks()[0].Type() != e.Attribute {
+					return nil, fmt.Errorf("invalid generated nested block")
+				}
+				b.Body().AppendNewline()
+				b.Body().AppendBlock(add.Body().Blocks()[0])
 				continue
 			}
 			tokens, err := exprTokens(e.Value)
@@ -268,6 +283,9 @@ func GenerateFixes(p *Project, policy Policy) (*FixResult, error) {
 
 	fixed, err := Parse(files)
 	if err != nil {
+		return nil, err
+	}
+	if err := ConfigureProvider(fixed, p.Provider, policy); err != nil {
 		return nil, err
 	}
 	remaining := Check(fixed, policy)

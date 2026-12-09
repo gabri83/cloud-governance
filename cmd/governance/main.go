@@ -24,6 +24,7 @@ func run(args []string, out, errors io.Writer) int {
 	listen := flags.String("listen", "127.0.0.1:8080", "Loopback address for the local web app")
 	check := flags.String("check", "", "Scan a directory and exit 1 if critical findings exist")
 	policyPath := flags.String("policy", "", "Tagging policy YAML file (optional)")
+	provider := flags.String("provider", "auto", "Provider scope: auto, aws, azure or google")
 	asJSON := flags.Bool("json", false, "Print source-free JSON findings in check mode")
 	workflow := flags.Bool("workflow", false, "Print a GitHub Actions workflow and exit")
 	checkerRepo := flags.String("checker-repository", "gabri83/cloud-governance", "Published checker repository for generated workflows")
@@ -33,6 +34,10 @@ func run(args []string, out, errors io.Writer) int {
 	}
 	if flags.NArg() != 0 {
 		fmt.Fprintln(errors, "unexpected positional arguments")
+		return 2
+	}
+	if err := governance.ValidateProvider(*provider); err != nil {
+		fmt.Fprintln(errors, err)
 		return 2
 	}
 	policySource := ""
@@ -56,7 +61,7 @@ func run(args []string, out, errors io.Writer) int {
 		return 2
 	}
 	if *workflow {
-		text, err := governance.GenerateWorkflow(governance.WorkflowInput{Repository: *checkerRepo, Ref: *checkerRef, Policy: policySource})
+		text, err := governance.GenerateWorkflow(governance.WorkflowInput{Repository: *checkerRepo, Ref: *checkerRef, Policy: policySource, Provider: *provider})
 		if err != nil {
 			fmt.Fprintln(errors, err)
 			return 2
@@ -67,6 +72,10 @@ func run(args []string, out, errors io.Writer) int {
 	if *check != "" {
 		p, err := governance.ReadDirectory(*check)
 		if err != nil {
+			fmt.Fprintln(errors, err)
+			return 2
+		}
+		if err := governance.ConfigureProvider(p, *provider, policy); err != nil {
 			fmt.Fprintln(errors, err)
 			return 2
 		}
@@ -81,13 +90,31 @@ func run(args []string, out, errors io.Writer) int {
 				return 2
 			}
 		} else {
-			fmt.Fprintf(out, "Cloud Governance Checker: score %d/100, tag compliance %d%%, %d findings\n", summary.Score, summary.TagCompliance, len(findings))
+			if summary.Coverage == "not_assessed" {
+				fmt.Fprintf(out, "Cloud Governance Checker: Not assessed; %d findings\n", len(findings))
+			} else {
+				fmt.Fprintf(out, "Cloud Governance Checker: score %d/100, %d assessed resources, %d findings\n", summary.Score, summary.Assessed, len(findings))
+				if summary.Taggable > 0 {
+					fmt.Fprintf(out, "Tag/label compliance: %d%%\n", summary.TagCompliance)
+				}
+			}
+			for _, r := range summary.Unassessed {
+				fmt.Fprintf(out, "Not assessed %s %s: %s\n", r.File, r.Resource, r.Reason)
+			}
 			for _, f := range findings {
 				fmt.Fprintf(out, "%s %s %s:%d %s: %s\n", f.Severity, f.Rule, f.File, f.Line, f.Resource, f.Message)
 			}
 		}
 		if summary.Severity["critical"] > 0 {
 			return 1
+		}
+		if summary.Coverage == "not_assessed" {
+			return 2
+		}
+		for _, r := range summary.Unassessed {
+			if r.Reason == "No resource rule coverage" {
+				return 2
+			}
 		}
 		return 0
 	}

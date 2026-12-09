@@ -18,6 +18,7 @@ import (
 var web embed.FS
 
 type Input struct {
+	Provider   string `json:"provider"`
 	Files      []File `json:"files"`
 	Code       string `json:"code"`
 	Repository string `json:"repository"`
@@ -49,7 +50,7 @@ func readInput(w http.ResponseWriter, r *http.Request) (*Project, error) {
 				files = append(files, File{header.Filename, string(code)})
 			}
 		}
-		return inputProject(r, Input{Files: files, Policy: r.FormValue("policy")})
+		return inputProject(r, Input{Files: files, Policy: r.FormValue("policy"), Provider: r.FormValue("provider")})
 	}
 	var input Input
 	d := json.NewDecoder(r.Body)
@@ -78,6 +79,9 @@ func readInput(w http.ResponseWriter, r *http.Request) (*Project, error) {
 }
 
 func inputProject(r *http.Request, input Input) (*Project, error) {
+	if err := ValidateProvider(input.Provider); err != nil {
+		return nil, err
+	}
 	policy, err := LoadPolicy(input.Policy)
 	if err != nil {
 		return nil, err
@@ -94,7 +98,9 @@ func inputProject(r *http.Request, input Input) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.Policy = policy
+	if err := ConfigureProvider(p, input.Provider, policy); err != nil {
+		return nil, err
+	}
 	return p, nil
 }
 
@@ -164,7 +170,7 @@ func newHandler(importer *terraformerService) http.Handler {
 	})
 	mux.HandleFunc("/api/samples/", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/api/samples/")
-		if name != "clean" && name != "missing-tags" && name != "messy" {
+		if name != "clean" && name != "missing-tags" && name != "messy" && name != "azure-clean" && name != "azure-messy" && name != "google-clean" && name != "google-messy" {
 			http.NotFound(w, r)
 			return
 		}

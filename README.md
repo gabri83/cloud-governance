@@ -1,7 +1,7 @@
 # Cloud Governance Checker
 
 **Cloud Governance Checker** is a local web app and CI
-checker for AWS Terraform tagging and security issues. The original Terraformer
+checker for AWS, Azure and Google Cloud Terraform tagging and security issues. The original Terraformer
 import CLI remains unchanged.
 
 ```sh
@@ -16,9 +16,13 @@ and before/after fixes, download corrected files, create a review PR using a
 server-side `GITHUB_TOKEN`, or generate a GitHub Actions workflow.
 **Apply all fixes** refreshes scores and marks verified resolutions green.
 The **Terraformer imports** workspace exposes provider/resource selection, live
-imports, saved import plans, downloads, and AWS source handoff to the checker.
+imports, saved import plans, downloads, and source handoff to the matching checker rules.
 It requires a server-installed Terraformer binary, provider plugins, and cloud
 credentials; scanning alone needs none of these.
+Choose **Auto-detect / AWS / Azure / Google Cloud** when scanning. Auto-detect
+handles mixed-cloud projects; resources outside implemented coverage are marked
+**Not assessed**, never counted as passing. Google Cloud uses lowercase labels
+mapped from the YAML tagging policy.
 See the [checker guide](docs/governance-checker.md) for policies, demo projects,
 CI commands, scoring, and remediation limitations.
 

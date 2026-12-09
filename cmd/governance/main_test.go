@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,6 +27,7 @@ func TestCLIExitCodes(t *testing.T) {
 			if code := run(tc.args, &out, &errors); code != tc.code {
 				t.Fatalf("got %d: %s", code, &errors)
 			}
+
 			if strings.Contains(out.String(), "fake-demo-password") || strings.Contains(out.String(), "AKIAFAKE") {
 				t.Fatal("CLI disclosed credential source")
 			}
@@ -47,5 +49,29 @@ func TestJSONFindings(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "fake-demo-password") || strings.Contains(out.String(), "AKIAFAKE") {
 		t.Fatal("JSON disclosed source")
+	}
+}
+
+func TestCLIProviderAndCoverage(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "main.tf"), []byte(`resource "digitalocean_droplet" "unsupported" {}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errors bytes.Buffer
+	if code := run([]string{"-check", dir, "-json"}, &out, &errors); code != 2 {
+		t.Fatalf("unassessed input exited %d: %s", code, &errors)
+	}
+	if !strings.Contains(out.String(), `"score":null`) {
+		t.Fatal(out.String())
+	}
+	out.Reset()
+	if code := run([]string{"-check", "../../governance/samples/google-clean", "-provider", "google"}, &out, &errors); code != 0 {
+		t.Fatalf("%d: %s", code, &errors)
+	}
+	if !strings.Contains(out.String(), "score 100/100") {
+		t.Fatal(out.String())
+	}
+	if code := run([]string{"-provider", "unknown", "-workflow"}, &out, &errors); code != 2 {
+		t.Fatal("accepted invalid scope")
 	}
 }
