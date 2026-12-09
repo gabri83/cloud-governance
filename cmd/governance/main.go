@@ -26,8 +26,8 @@ func run(args []string, out, errors io.Writer) int {
 	policyPath := flags.String("policy", "", "Tagging policy YAML file (optional)")
 	asJSON := flags.Bool("json", false, "Print source-free JSON findings in check mode")
 	workflow := flags.Bool("workflow", false, "Print a GitHub Actions workflow and exit")
-	checkerRepo := flags.String("checker-repository", "gabri83/terraformer", "Published checker repository for generated workflows")
-	checkerRef := flags.String("checker-ref", "master", "Published checker revision for generated workflows; prefer a commit SHA")
+	checkerRepo := flags.String("checker-repository", "gabri83/cloud-governance", "Published checker repository for generated workflows")
+	checkerRef := flags.String("checker-ref", "main", "Published checker revision for generated workflows; prefer a commit SHA")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}

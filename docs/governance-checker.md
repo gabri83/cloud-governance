@@ -210,15 +210,17 @@ Or generate one from the CLI:
 
 ```sh
 ./governance-checker -workflow \
-  -checker-repository gabri83/terraformer \
+  -checker-repository gabri83/cloud-governance \
   -checker-ref <published-reviewed-commit-sha> \
   -policy governance/tagging-policy.yml > cloud-governance.yml
 ```
 
 Save it as `.github/workflows/cloud-governance.yml` in the Terraform repository.
-**First publish the checker code at the specified repository/ref.** The default
-`master` is a convenience, not a released binary; an unpublished local branch
-cannot be fetched by GitHub Actions. Pin a reviewed commit SHA for reproducibility.
+The default checker source is `gabri83/cloud-governance` at `main`.
+`main` is a convenience, not a released binary. When choosing another source,
+publish the checker code at that repository/ref before installing the workflow;
+an unpublished local branch cannot be fetched by GitHub Actions.
+Pin a reviewed commit SHA for reproducibility.
 The workflow checks out Terraform and checker source separately, loads the
 policy as base64 data, runs on `pull_request` with read-only permissions, and
 needs no custom GitHub token. It never uses `pull_request_target`.

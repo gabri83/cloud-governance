@@ -70,10 +70,10 @@ type WorkflowInput struct {
 
 func GenerateWorkflow(input WorkflowInput) (string, error) {
 	if input.Repository == "" {
-		input.Repository = "gabri83/terraformer"
+		input.Repository = "gabri83/cloud-governance"
 	}
 	if input.Ref == "" {
-		input.Ref = "master"
+		input.Ref = "main"
 	}
 	repo, err := repositoryName("https://github.com/" + input.Repository)
 	if err != nil {
