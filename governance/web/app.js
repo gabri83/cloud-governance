@@ -60,7 +60,7 @@ $("scan").addEventListener("click", async () => {
   $("error").hidden = true;
   $("scan").disabled = true;
   $("scan").textContent = "Scanning…";
-  $("status").textContent = "Parsing HCL and checking AWS governance rules…";
+  $("status").textContent = "Parsing HCL and checking governance rules…";
   try {
     let input = { policy: $("policy").value, provider: $("scan-provider").value };
     if (mode === "paste") { if (!$("source").value.trim()) throw new Error("Paste Terraform code before scanning."); input.code = $("source").value; }

@@ -1,9 +1,12 @@
 <!doctype html>
-<!-- THESIS: An inspection workbench, not a marketing dashboard. Source and evidence stay together.
-OWN-WORLD: Daylit cool-white workspace, ink navigation, blue actions, compact system type and ruled tables.
-STORY: Import Terraform, inspect precisely located risks, review a correction, download configurable files.
-FIRST VIEWPORT: Narrow navigation beside source input; analysis replaces the workspace below it.
-FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metrics or fabricated activity. -->
+<!-- THESIS: A native-feeling infrastructure inspector; evidence, not dashboard decoration, leads.
+OWN-WORLD: Porcelain canvas, translucent silver sidebar, graphite system type, blue actions,
+segmented controls and fine separators. Semantic colors belong to findings, not decoration.
+STORY: Choose source and provider, inspect located risks, review fixes, download rechecked files.
+FIRST VIEWPORT: A quiet 240px navigation column beside a centered source editor, with grouped
+provider settings, source segments, a policy disclosure and the scan action at the lower right.
+FORM: Operate mode. User-pinned macOS-inspired direction; no concept roll, fake window controls,
+Apple marks, invented activity or changes to the underlying scan and import workflows. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -17,7 +20,7 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
   <a class="skip" href="#workspace">Skip to workspace</a>
   <aside class="rail">
     <a class="brand" href="/" aria-label="Cloud Governance Checker home"><svg viewBox="0 0 32 36" aria-hidden="true"><path d="M16 2 29 7v11c0 8-7 13-13 16C10 31 3 26 3 18V7Z"/><path d="m9 17 5 5 10-11"/></svg><span>Cloud Governance<br><strong>Checker</strong></span></a>
-    <nav class="workspace-nav" aria-label="Workspace"><button class="rail-link" data-workspace="scanner" aria-current="page">Terraform scanner</button><button class="rail-link" data-workspace="importer">Terraformer imports</button></nav>
+    <nav class="workspace-nav" aria-label="Workspace"><button class="rail-link" data-workspace="scanner" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m9 10-3 3 3 3m6-6 3 3-3 3"/></svg>Terraform scanner</button><button class="rail-link" data-workspace="importer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a5 5 0 0 1-1-10 6 6 0 0 1 11-1 5 5 0 0 1 1 10M12 12v9m-3-3 3 3 3-3"/></svg>Terraformer imports</button></nav>
     <p class="rail-note">AWS · Azure · Google Cloud<br><span>Source-level analysis</span></p>
     <div class="rail-bottom"><span class="status-dot"></span> Local workspace<p>Scan source without credentials. Import cloud infrastructure with your server's credentials.</p></div>
   </aside>
@@ -34,6 +37,7 @@ FORM: Operate mode. Familiar controls, explicit uncertainty, no decorative metri
         <button id="repo-tab" role="tab" aria-selected="false" aria-controls="repo-panel" data-mode="repo" tabindex="-1">GitHub repository</button>
       </div>
       <div id="paste-panel" role="tabpanel" aria-labelledby="paste-tab">
+        <div class="editor-caption" aria-hidden="true"><span>Terraform source</span><span>HCL</span></div>
         <label class="sr-only" for="source">Terraform code</label>
         <textarea id="source" spellcheck="false" placeholder='resource "aws_s3_bucket" "logs" {&#10;  bucket = "my-application-logs"&#10;}'></textarea>
       </div>

@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T15:17:16Z",
+  "title": "Design System: Cloud Governance Checker",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "panel-ambient",
+        "value": "0 4px 18px #1d1d1f04",
+        "purpose": "Barely lift opaque form panels from the porcelain canvas."
+      },
+      {
+        "name": "control-rest",
+        "value": "0 1px 2px #00000012",
+        "purpose": "Give primary controls a restrained resting edge."
+      }
+    ],
+    "motion": [
+      {
+        "name": "standard-state",
+        "value": "0.18s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Ease button, disclosure, and selection state changes; transitions are disabled for reduced-motion preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile-navigation",
+        "value": "700px"
+      },
+      {
+        "name": "tablet-rail",
+        "value": "850px"
+      },
+      {
+        "name": "compact-rail",
+        "value": "1150px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-priority actions such as scanning or applying reviewed fixes.",
+      "html": "<button class=\"ds-button-primary\">Scan Terraform</button>",
+      "css": ".ds-button-primary { min-height: 40px; padding: 9px 16px; border: 1px solid transparent; border-radius: 9px; color: #fff; background: var(--blue, #006bd6); box-shadow: 0 1px 2px #00000012; font: 550 14px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; transition: background .18s cubic-bezier(.16, 1, .3, 1), box-shadow .18s cubic-bezier(.16, 1, .3, 1); } .ds-button-primary:hover:not(:disabled) { background: #0058b0; } .ds-button-primary:focus-visible { outline: 3px solid #0071e3; outline-offset: 3px; } .ds-button-primary:active:not(:disabled) { box-shadow: inset 0 1px 3px #0000001a; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Lower-priority actions with a quiet white surface and fine border.",
+      "html": "<button class=\"ds-button-secondary\">New scan</button>",
+      "css": ".ds-button-secondary { min-height: 40px; padding: 9px 16px; border: 1px solid #d2d2d7; border-radius: 9px; color: #303037; background: #fff; box-shadow: 0 1px 2px #00000008; font: 550 14px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; transition: background .18s cubic-bezier(.16, 1, .3, 1), box-shadow .18s cubic-bezier(.16, 1, .3, 1); } .ds-button-secondary:hover:not(:disabled) { background: #ededf1; } .ds-button-secondary:focus-visible { outline: 3px solid #0071e3; outline-offset: 3px; } .ds-button-secondary:active:not(:disabled) { box-shadow: inset 0 1px 3px #0000001a; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "text-input",
+      "description": "Standard URL, search, and configuration field.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-repository\">Public GitHub repository URL</label><input class=\"ds-text-input\" id=\"ds-repository\" type=\"url\" placeholder=\"https://github.com/owner/repository\">",
+      "css": ".ds-field-label { display: block; margin-bottom: 8px; color: #1d1d1f; font: 550 13px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-text-input { min-width: 0; min-height: 40px; padding: 8px 11px; border: 1px solid #c7c7ce; border-radius: 8px; color: #1d1d1f; background: #fff; box-shadow: 0 1px 2px #00000005; font: 400 14px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-text-input::placeholder { color: #6b6b73; opacity: 1; } .ds-text-input:focus-visible { outline: 3px solid #0071e3; outline-offset: 3px; }"
+    },
+    {
+      "name": "Source Segments",
+      "kind": "nav",
+      "description": "Grouped tabs switch among paste, file upload, and public repository source modes.",
+      "html": "<div class=\"ds-source-segments\" role=\"tablist\" aria-label=\"Source type\"><button class=\"ds-source-tab\" role=\"tab\" aria-selected=\"true\">Paste code</button><button class=\"ds-source-tab\" role=\"tab\" aria-selected=\"false\">Upload files</button><button class=\"ds-source-tab\" role=\"tab\" aria-selected=\"false\">GitHub repository</button></div>",
+      "css": ".ds-source-segments { display: flex; gap: 3px; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid #e4e4e9; border-radius: 10px; background: #ededf1; } .ds-source-tab { min-height: 34px; padding: 7px 17px; border: 0; border-radius: 7px; color: #55555f; background: transparent; white-space: nowrap; font: 550 12px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-source-tab:hover { color: #1d1d1f; background: #e3e3e9; } .ds-source-tab[aria-selected=\"true\"] { color: #1d1d1f; background: #fff; box-shadow: 0 1px 4px #00000018; } .ds-source-tab:focus-visible { outline: 3px solid #0071e3; outline-offset: 3px; }"
+    },
+    {
+      "name": "Finding Status Badge",
+      "kind": "chip",
+      "refersTo": "finding-status-badge",
+      "description": "Compact severity and resolution labels, independent of row selection.",
+      "html": "<span class=\"ds-finding-badge ds-badge-high\">High</span> <span class=\"ds-finding-badge ds-badge-medium\">Medium</span> <span class=\"ds-finding-badge ds-badge-resolved\">Resolved</span>",
+      "css": ".ds-finding-badge { display: inline-block; padding: 3px 7px; border: 1px solid #dedee7; border-radius: 6px; background: #f4f4f8; color: #55556b; font: 550 10px/1.3 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; text-transform: capitalize; } .ds-badge-high { border-color: #f1d3d9; background: #fff0f3; color: #b42335; } .ds-badge-medium { border-color: #e7dcbf; background: #fff7e6; color: #805500; } .ds-badge-resolved { border-color: #c9e3d3; background: #eaf6ef; color: #187144; }"
+    },
+    {
+      "name": "Form Panel",
+      "kind": "card",
+      "refersTo": "form-panel",
+      "description": "Opaque container for a focused source or import form.",
+      "html": "<section class=\"ds-form-panel\"><h3>Terraform source</h3><p>Choose a source and scan Terraform.</p></section>",
+      "css": ".ds-form-panel { padding: 28px; border: 1px solid #dfdfe6; border-radius: 16px; color: #1d1d1f; background: #fff; box-shadow: 0 4px 18px #1d1d1f04; font: 400 14px/1.65 -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif; } .ds-form-panel h3 { margin: 0; font-size: 15px; font-weight: 600; } .ds-form-panel p { margin: 8px 0 0; color: #65656d; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Evidence, Not Decoration",
+    "overview": "The interface is a quiet, native-feeling workspace for inspecting infrastructure source. Porcelain surfaces, a translucent silver rail, graphite system type, and restrained blue actions keep attention on code, findings, and proposed fixes. Familiar desktop conventions shape the experience without Apple marks or implied affiliation.\n\nScanning analyzes Terraform source without executing it; Terraformer imports are separate and use server-side credentials. Semantic color communicates finding severity and resolution; the rest of the interface stays neutral.",
+    "keyCharacteristics": [
+      "Porcelain canvas and translucent silver rail; compact system typography; blue actions; semantic finding states; source, locations, fixes, and recheck results kept together."
+    ],
+    "rules": [],
+    "dos": [
+      "Do keep the canvas neutral and reserve blue for actions, focus, and selection.",
+      "Do preserve severity and resolved-state colors independently of row selection.",
+      "Do distinguish source scans (no Terraform execution) from credentialed Terraformer imports.",
+      "Do retain the responsive rail-to-segmented-navigation transition and visible keyboard focus."
+    ],
+    "donts": [
+      "Don't use Apple marks or imply Apple affiliation.",
+      "Don't imply scans change cloud infrastructure or imports run terraform apply.",
+      "Don't present unsupported resources as passed or imply custom security-policy upload; security checks use built-in rules.",
+      "Don't use finding colors as general decoration or add fake activity/window controls."
+    ]
+  }
+}
